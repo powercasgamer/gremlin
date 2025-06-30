@@ -15,6 +15,7 @@ val jarRelocatorDefaultRuntime: Configuration by configurations.creating {
 }
 
 repositories {
+    maven("https://oss.sonatype.org/content/repositories/snapshots/")
     mavenCentral {
         content {
             onlyForConfigurations(jarRelocatorDefaultRuntime.name)
