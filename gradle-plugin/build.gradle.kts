@@ -3,9 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("base-conventions")
     `java-gradle-plugin`
+    `maven-publish`
     `kotlin-dsl`
-    alias(libs.plugins.indra.publishing.gradlePlugin)
-    alias(libs.plugins.gradle.pluginPublish)
     alias(libs.plugins.blossom)
 }
 
@@ -29,15 +28,16 @@ dependencies {
     jarRelocatorDefaultRuntime(libs.bundles.jarRelocatorDefaultRuntime)
 }
 
-indraPluginPublishing {
-    website("https://github.com/jpenilla/gremlin")
-    plugin(
-        "gremlin-gradle",
-        "xyz.jpenilla.gremlin.gradle.GremlinPlugin",
-        "Gremlin",
-        "Export dependency sets to be resolved by gremlin-runtime",
-        listOf("dependency", "gremlin")
-    )
+gradlePlugin {
+    website = "https://github.com/powercasgamer/gremlin"
+    vcsUrl = "https://github.com/powercasgamer/gremlin"
+    plugins.register("gremlin-gradle") {
+        id = "${project.group}.gremlin-gradle"
+        implementationClass = "xyz.jpenilla.gremlin.gradle.GremlinPlugin"
+        displayName = "Gremlin"
+        description = "Export dependency sets to be resolved by gremlin-runtime"
+        tags = listOf("dependency", "gremlin")
+    }
 }
 
 kotlin {
@@ -63,5 +63,17 @@ sourceSets.main {
         )
         properties.put("gremlinVer", project.version)
         properties.put("gremlinGroup", project.group)
+    }
+}
+
+publishing.publications.withType<MavenPublication>().configureEach {
+    pom {
+        url = "https://github.com/powercasgamer/gremlin"
+        licenses {
+            license {
+                name = "Apache-2.0"
+                url = "https://www.apache.org/licenses/LICENSE-2.0"
+            }
+        }
     }
 }
