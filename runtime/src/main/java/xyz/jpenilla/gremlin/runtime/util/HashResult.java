@@ -24,4 +24,8 @@ public record HashResult(byte[] bytes) {
     public String asHexString() {
         return Util.asHexString(this.bytes);
     }
+
+    public static HashResult fromHexString(final String hex) {
+        return new HashResult(java.util.HexFormat.of().parseHex(hex));
+    }
 }

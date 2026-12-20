@@ -20,6 +20,7 @@ package xyz.jpenilla.gremlin.runtime;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
@@ -49,7 +50,8 @@ public final class DependencyCache {
 
     /**
      * Delete cached entries that haven't been used/resolved for the provided
-     * time period.
+     * time period. Periods shorter than 5 minutes are treated as 5 minutes,
+     * since last-used times are only recorded at that resolution.
      *
      * @param deleteUnusedFor unused time
      * @param unit            unused time unit
@@ -58,17 +60,37 @@ public final class DependencyCache {
         if (!Files.isDirectory(this.dir)) {
             return;
         }
+        // Last-used times are only rewritten when this stale, so a shorter period could delete jars in use
+        final long unusedMillis = Math.max(
+            Duration.of(deleteUnusedFor, unit).toMillis(),
+            DependencyResolver.LAST_USED_RESOLUTION.toMillis()
+        );
         try (final Stream<Path> s = Files.walk(this.dir)) {
             for (final Path f : s.toList()) {
-                if (Files.isRegularFile(f) && f.getFileName().toString().endsWith(".jar")) {
+                if (Files.isRegularFile(f) && f.getFileName().toString().endsWith(DependencyResolver.TMP_SUFFIX)) {
+                    // Left behind by a process that died mid-download or mid-processing
+                    final long modified;
+                    try {
+                        modified = Files.getLastModifiedTime(f).toMillis();
+                    } catch (final NoSuchFileException e) {
+                        continue; // moved into place since the walk listed it
+                    }
+                    final long sinceModified = System.currentTimeMillis() - modified;
+                    if (sinceModified > unusedMillis) {
+                        Files.deleteIfExists(f);
+                        this.deleteEmptyParents(f);
+                    }
+                } else if (Files.isRegularFile(f) && f.getFileName().toString().endsWith(".jar")) {
                     final long lastUsed = DependencyResolver.lastUsed(f);
                     if (lastUsed == -1) {
                         continue;
                     }
                     final long sinceUsed = System.currentTimeMillis() - lastUsed;
-                    if (sinceUsed > Duration.of(deleteUnusedFor, unit).toMillis()) {
+                    if (sinceUsed > unusedMillis) {
                         Files.delete(f);
                         Files.deleteIfExists(DependencyResolver.lastUsedFile(f));
+                        Files.deleteIfExists(DependencyResolver.lockFile(f));
+                        Files.deleteIfExists(DependencyResolver.hashesFile(f));
                         this.deleteEmptyParents(f);
                     }
                 }

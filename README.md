@@ -80,6 +80,24 @@ try (final DependencyResolver downloader = new DependencyResolver(/* logger */))
 cache.cleanup();
 ```
 
+#### Download settings
+
+`DependencyResolver` reads these system properties when it is created, for example `-Dgremlin.retries=5`:
+
+| Property                   | Default | Meaning                                                                                              |
+|----------------------------|---------|------------------------------------------------------------------------------------------------------|
+| `gremlin.connectTimeout`   | `10s`   | Time to establish a connection.                                                                      |
+| `gremlin.requestTimeout`   | `30s`   | Time until response headers arrive.                                                                  |
+| `gremlin.downloadTimeout`  | `5m`    | Time limit for one download from one repository, body included.                                     |
+| `gremlin.maxDownloadSize`  | `256m`  | Largest file to download. Bytes, or with a `k`, `m` or `g` suffix.                                   |
+| `gremlin.retries`          | `2`     | Extra attempts per repository after a connection failure, a header timeout, or a 5xx or 429 response. |
+| `gremlin.repositories`     | none    | Comma-separated repository URLs that replace those in the dependency set, e.g. an internal mirror.   |
+
+Durations take seconds (`30`), a suffix (`500ms`, `30s`, `5m`, `1h`) or ISO-8601 (`PT30S`).
+
+A download is checked against the SHA-256 pinned at build time. If a repository serves the wrong file, gremlin
+logs a warning and tries the next one. Downloads that run longer than 10 seconds log their progress.
+
 `gremlin-runtime` also provides utilities for appending to the classpath in common environments:
 - `PaperClasspathAppender`: utility to append jars to a Paper plugin's classpath using the Paper `PluginLoader` API
 - `DefaultsPaperPluginLoader`: prebuilt Paper `PluginLoader` that resolves the default `dependencies.txt` set and appends it to the plugin classpath using `PaperClasspathAppender`.
