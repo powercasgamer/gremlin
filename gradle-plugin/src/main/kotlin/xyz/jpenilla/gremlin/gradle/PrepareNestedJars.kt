@@ -20,20 +20,30 @@ package xyz.jpenilla.gremlin.gradle
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.ProjectLayout
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import java.nio.file.Files
+import javax.inject.Inject
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.writeText
 
 @OptIn(ExperimentalPathApi::class)
+@DisableCachingByDefault(because = "Only copies files")
 abstract class PrepareNestedJars : DefaultTask() {
+    @get:Inject
+    abstract val layout: ProjectLayout
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val nestedJars: ConfigurableFileCollection
 
     init {
@@ -41,7 +51,7 @@ abstract class PrepareNestedJars : DefaultTask() {
     }
 
     private fun init() {
-        outputDir.convention(project.layout.buildDirectory.dir("nested-jars/$name"))
+        outputDir.convention(layout.buildDirectory.dir("nested-jars/$name"))
     }
 
     @TaskAction
@@ -50,10 +60,15 @@ abstract class PrepareNestedJars : DefaultTask() {
         outputPath.deleteRecursively()
         Files.createDirectories(outputPath)
 
-        val index = mutableListOf<String>()
+        val index = linkedSetOf<String>()
         nestedJars.files.forEach { jar ->
-            Files.copy(jar.toPath(), outputPath.resolve(jar.name))
-            index += jar.name
+            // Different modules can produce jars with the same file name
+            var name = jar.name
+            var i = 1
+            while (!index.add(name)) {
+                name = "${i++}-${jar.name}"
+            }
+            Files.copy(jar.toPath(), outputPath.resolve(name))
         }
         outputPath.resolve("index.txt").writeText(index.joinToString("\n"))
     }

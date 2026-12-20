@@ -28,6 +28,8 @@ import org.gradle.api.attributes.Usage
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.plugins.ApplicationPlugin
+import org.gradle.api.plugins.JavaApplication
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.dependencies
@@ -81,11 +83,17 @@ class GremlinPlugin : Plugin<Project> {
             this.nestedJars.setFrom(nestedJars)
         }
 
-        target.tasks.register<BootstrapJar>("bootstrapJar") {
+        val bootstrapJar = target.tasks.register<BootstrapJar>("bootstrapJar") {
             this.gremlinRuntime.from(gremlinRuntime)
             archiveClassifier.convention("gremlin")
             destinationDirectory.convention(target.layout.buildDirectory.dir("libs"))
             nestJars(prepareNestedJars)
+        }
+
+        target.plugins.withType<ApplicationPlugin> {
+            bootstrapJar {
+                mainClass.convention(target.extensions.getByType<JavaApplication>().mainClass)
+            }
         }
 
         target.afterEvaluate {

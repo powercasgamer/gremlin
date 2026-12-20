@@ -31,12 +31,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import xyz.jpenilla.gremlin.runtime.logging.GremlinLogger;
 import xyz.jpenilla.gremlin.runtime.logging.JavaGremlinLogger;
 
@@ -47,6 +49,7 @@ public final class GremlinBootstrap {
     private static final String NESTED_JARS_INDEX = NESTED_JARS + "/index.txt";
     private static final String DEPENDENCY_CACHE = "dependency-cache";
     private static final String GREMLIN_MAIN_CLASS = "Gremlin-Main-Class";
+    private static final String GREMLIN_NESTED_JARS_ONLY = "Gremlin-Nested-Jars-Only";
 
     public GremlinBootstrap() {
     }
@@ -56,14 +59,21 @@ public final class GremlinBootstrap {
             extractNestedJars(Path.of(DOT_GREMLIN + "/" + NESTED_JARS))
         );
 
-        final DependencySet dependencies = getDependencies(jars);
-        final DependencyCache cache = new DependencyCache(Path.of(DOT_GREMLIN + "/" + DEPENDENCY_CACHE));
-        final GremlinLogger logger = new JavaGremlinLogger(Logger.getLogger(GremlinBootstrap.class.getName()));
-        try (final DependencyResolver resolver = new DependencyResolver(logger)) {
-            jars.addAll(resolver.resolve(dependencies, cache).jarFiles());
+        final Attributes manifest = readManifest();
+        final String mainClassName = getMainClassName(manifest);
+
+        final @Nullable DependencyCache cache;
+        if (Boolean.parseBoolean(manifest.getValue(GREMLIN_NESTED_JARS_ONLY))) {
+            cache = null;
+        } else {
+            final DependencySet dependencies = getDependencies(jars);
+            cache = new DependencyCache(Path.of(DOT_GREMLIN + "/" + DEPENDENCY_CACHE));
+            final GremlinLogger logger = new JavaGremlinLogger(Logger.getLogger(GremlinBootstrap.class.getName()));
+            try (final DependencyResolver resolver = new DependencyResolver(logger)) {
+                jars.addAll(resolver.resolve(dependencies, cache).jarFiles());
+            }
         }
 
-        final String mainClassName = getMainClassName();
         final ClassLoader loader = buildClassLoader(jars);
 
         final Thread applicationThread = new Thread(() -> {
@@ -79,6 +89,9 @@ public final class GremlinBootstrap {
         applicationThread.setContextClassLoader(loader);
         applicationThread.start();
 
+        if (cache == null) {
+            return;
+        }
         try {
             cache.cleanup();
         } catch (final Throwable e) {
@@ -101,19 +114,21 @@ public final class GremlinBootstrap {
         }
     }
 
-    private static String getMainClassName() {
-        final String mainClassName;
+    private static Attributes readManifest() {
         try (final InputStream manifestStream = GremlinBootstrap.class.getClassLoader().getResourceAsStream(JarFile.MANIFEST_NAME)) {
             if (manifestStream == null) {
                 throw new IllegalStateException("Could not find " + JarFile.MANIFEST_NAME + " in classpath");
             }
-            final Manifest manifest = new Manifest(manifestStream);
-            mainClassName = manifest.getMainAttributes().getValue(GREMLIN_MAIN_CLASS);
-            if (mainClassName == null || mainClassName.isEmpty()) {
-                throw new IllegalStateException(GREMLIN_MAIN_CLASS + " not specified in manifest");
-            }
+            return new Manifest(manifestStream).getMainAttributes();
         } catch (final IOException e) {
             throw new RuntimeException("Failed to read " + JarFile.MANIFEST_NAME, e);
+        }
+    }
+
+    private static String getMainClassName(final Attributes manifest) {
+        final @Nullable String mainClassName = manifest.getValue(GREMLIN_MAIN_CLASS);
+        if (mainClassName == null || mainClassName.isEmpty()) {
+            throw new IllegalStateException(GREMLIN_MAIN_CLASS + " not specified in manifest");
         }
         return mainClassName;
     }
@@ -163,21 +178,29 @@ public final class GremlinBootstrap {
         try (nestedJarsIndexStream) {
             final String indexContent = new String(nestedJarsIndexStream.readAllBytes(), StandardCharsets.UTF_8);
             for (final String line : indexContent.split("\n")) {
-                nestedJarsPaths.add(line.trim());
+                final String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    nestedJarsPaths.add(trimmed);
+                }
             }
         } catch (final Exception e) {
             throw new RuntimeException("Failed to read " + NESTED_JARS_INDEX, e);
         }
 
+        try {
+            Files.createDirectories(into);
+        } catch (final IOException e) {
+            throw new RuntimeException("Failed to create nested jars directory: " + into, e);
+        }
+
         final List<Path> paths = new ArrayList<>();
         for (final String path : nestedJarsPaths) {
-            final InputStream resourceStream = GremlinBootstrap.class.getClassLoader().getResourceAsStream("nested-jars/" + path);
+            final InputStream resourceStream = GremlinBootstrap.class.getClassLoader().getResourceAsStream(NESTED_JARS + "/" + path);
             if (resourceStream == null) {
                 throw new IllegalStateException("Could not find nested jar: " + path);
             }
             final Path outputPath = into.resolve(path);
             try {
-                Files.createDirectories(outputPath.getParent());
                 try (resourceStream) {
                     Files.copy(resourceStream, outputPath, StandardCopyOption.REPLACE_EXISTING);
                 }

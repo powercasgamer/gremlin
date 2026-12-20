@@ -48,10 +48,12 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier
 import org.gradle.kotlin.dsl.newInstance
+import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import javax.inject.Inject
 
 @Suppress("LeakingThis")
+@DisableCachingByDefault(because = "Output is cheap to regenerate")
 abstract class WriteDependencySet : DefaultTask() {
     companion object {
         protected const val SECTION_END = "__end__\n"
