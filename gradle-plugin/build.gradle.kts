@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.blossom)
 }
 
-val jarRelocatorDefaultRuntime: Configuration by configurations.creating {
+val jarRelocatorDefaultRuntime: Configuration = configurations.create("jarRelocatorDefaultRuntime") {
     isCanBeResolved = true
     isCanBeConsumed = false
 }
@@ -42,13 +42,13 @@ indraPluginPublishing {
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_11
+        jvmTarget = JvmTarget.JVM_17
     }
 }
 
 indra {
     javaVersions {
-        target(11)
+        target(17)
         strictVersions(true)
     }
 }
