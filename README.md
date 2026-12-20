@@ -1,5 +1,4 @@
 # gremlin
-[![latest release](https://img.shields.io/gradle-plugin-portal/v/xyz.jpenilla.gremlin-gradle?label=latest%20version)](https://plugins.gradle.org/plugin/xyz.jpenilla.gremlin-gradle)
 
 Although runtime dependency resolution is generally looked at as an anti-pattern, there are cases where it can be a necessary evil.
 gremlin is a Gradle plugin and Java library for resolving Gradle `Configuration`s at runtime.
@@ -7,10 +6,21 @@ gremlin is a Gradle plugin and Java library for resolving Gradle `Configuration`
 ## Usage
 
 ### Gradle configuration
-First, apply the `gremlin-gradle` plugin to your project.
+Releases go to `https://repo.mizule.dev/releases` and snapshots to `https://repo.mizule.dev/snapshots`.
+Add the repository to `settings.gradle.kts` so Gradle can find the plugin:
+```kotlin
+pluginManagement {
+  repositories {
+    gradlePluginPortal()
+    maven("https://repo.mizule.dev/releases")
+  }
+}
+```
+
+Then apply the `gremlin-gradle` plugin:
 ```kotlin
 plugins {
-  id("xyz.jpenilla.gremlin-gradle") version "VERSION"
+  id("dev.mizule.gremlin.gremlin-gradle") version "VERSION"
 }
 ```
 
@@ -66,7 +76,7 @@ It is possible to register more dependency sets than the default one by manually
 
 ### Runtime setup
 
-The runtime is available at `xyz.jpenilla:gremlin-runtime` on Maven Central.
+The runtime is `dev.mizule.gremlin:gremlin-runtime` on `https://repo.mizule.dev/releases`.
 You only need to manually add a dependency on it when you have disabled the automatic runtime dependency mentioned above.
 
 The entrypoint to the runtime component is the `DependencyResolver`. The following is an example that resolves the default `dependencies.txt` set:
@@ -91,12 +101,13 @@ cache.cleanup();
 | `gremlin.downloadTimeout`  | `5m`    | Time limit for one download from one repository, body included.                                     |
 | `gremlin.maxDownloadSize`  | `256m`  | Largest file to download. Bytes, or with a `k`, `m` or `g` suffix.                                   |
 | `gremlin.retries`          | `2`     | Extra attempts per repository after a connection failure, a header timeout, or a 5xx or 429 response. |
-| `gremlin.repositories`     | none    | Comma-separated repository URLs that replace those in the dependency set, e.g. an internal mirror.   |
+| `gremlin.repositories`     | none    | Comma-separated repository URLs that replace those in the dependency set, such as an internal mirror. |
 
 Durations take seconds (`30`), a suffix (`500ms`, `30s`, `5m`, `1h`) or ISO-8601 (`PT30S`).
 
-A download is checked against the SHA-256 pinned at build time. If a repository serves the wrong file, gremlin
-logs a warning and tries the next one. Downloads that run longer than 10 seconds log their progress.
+gremlin checks every download against the SHA-256 the Gradle plugin recorded at build time. A repository that
+serves the wrong file gets a warning in the log, and gremlin moves on to the next one. Downloads that take more
+than 10 seconds log their progress.
 
 `gremlin-runtime` also provides utilities for appending to the classpath in common environments:
 - `PaperClasspathAppender`: utility to append jars to a Paper plugin's classpath using the Paper `PluginLoader` API
@@ -123,7 +134,7 @@ want it in.
 ```kotlin
 plugins {
     application
-    id("xyz.jpenilla.gremlin-gradle") version "VERSION"
+    id("dev.mizule.gremlin.gremlin-gradle") version "VERSION"
 }
 
 application {

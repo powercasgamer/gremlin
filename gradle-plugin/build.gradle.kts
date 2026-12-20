@@ -35,7 +35,7 @@ indraPluginPublishing {
         "gremlin-gradle",
         "xyz.jpenilla.gremlin.gradle.GremlinPlugin",
         "Gremlin",
-        "Export dependency sets to be resolved by xyz.jpenilla:gremlin-runtime",
+        "Export dependency sets to be resolved by gremlin-runtime",
         listOf("dependency", "gremlin")
     )
 }
@@ -53,13 +53,6 @@ indra {
     }
 }
 
-publishing {
-    repositories.maven("https://repo.jpenilla.xyz/snapshots/") {
-        name = "jmp"
-        credentials(PasswordCredentials::class)
-    }
-}
-
 sourceSets.main {
     blossom.kotlinSources {
         properties.put(
@@ -69,5 +62,6 @@ sourceSets.main {
             }
         )
         properties.put("gremlinVer", project.version)
+        properties.put("gremlinGroup", project.group)
     }
 }

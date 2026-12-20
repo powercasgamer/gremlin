@@ -25,5 +25,5 @@ object Dependencies {
 {% endfor %}
   )
 
-  const val DEFAULT_GREMLIN_RUNTIME: String = "xyz.jpenilla:gremlin-runtime:{{ gremlinVer }}"
+  const val DEFAULT_GREMLIN_RUNTIME: String = "{{ gremlinGroup }}:gremlin-runtime:{{ gremlinVer }}"
 }

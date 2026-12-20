@@ -23,6 +23,18 @@ indra {
     signWithKeyFromProperties("signingKey", "signingPassword")
 }
 
+plugins.withId("maven-publish") {
+    extensions.configure<PublishingExtension> {
+        repositories.maven {
+            name = "mizule"
+            val kind = if (project.version.toString().endsWith("-SNAPSHOT")) "snapshots" else "releases"
+            url = uri("https://repo.mizule.dev/$kind")
+            // mizuleUsername / mizulePassword
+            credentials(PasswordCredentials::class)
+        }
+    }
+}
+
 indraSpotlessLicenser {
     licenseHeaderFile(rootProject.file("LICENSE_HEADER"))
 }
